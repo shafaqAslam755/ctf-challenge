@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VOID://CTF — Unauthorized Access Detected</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:          #0a0a0a;
+    --bg2:         #0e0e0e;
+    --bg3:         #131313;
+    --border:      #1a1a1a;
+    --green:       #00ff88;
+    --green-dim:   rgba(0,255,136,0.10);
+    --green-glow:  rgba(0,255,136,0.32);
+    --purple:      #b44fff;
+    --purple-dim:  rgba(180,79,255,0.10);
+    --purple-glow: rgba(180,79,255,0.30);
+    --blue:        #00c8ff;
+    --blue-dim:    rgba(0,200,255,0.10);
+    --blue-glow:   rgba(0,200,255,0.30);
+    --red:         #ff3c5f;
+    --text:        #c2c2c2;
+    --text-dim:    #4a4a4a;
+    --text-muted:  #252525;
+  }
+
+  html, body { min-height: 100%; background: var(--bg); color: var(--text); font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; overflow-x: hidden; }
+
+  /* SCANLINES */
+  body::before { content: ''; position: fixed; inset: 0; background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.065) 2px, rgba(0,0,0,0.065) 4px); pointer-events: none; z-index: 9999; }
+
+  /* NOISE */
+  body::after { content: ''; position: fixed; inset: 0; background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); opacity: 0.015; pointer-events: none; z-index: 9998; }
+
+  #matrix-bg { position: fixed; inset: 0; opacity: 0.04; pointer-events: none; z-index: 0; }
+
+  /* TOPBAR */
+  .topbar { position: fixed; top: 0; left: 0; right: 0; height: 42px; background: rgba(10,10,10,0.97); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 2rem; z-index: 200; backdrop-filter: blur(6px); }
+  .tb-logo { font-size: 10px; letter-spacing: 0.22em; color: var(--green); text-transform: uppercase; }
+  .tb-right { display: flex; align-items: center; gap: 1.5rem; font-size: 10px; letter-spacing: 0.1em; color: var(--text-dim); }
+  .sdot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 5px; background: var(--green); box-shadow: 0 0 5px var(--green); animation: bd 2s ease-in-out infinite; }
+  .sdot.red    { background: var(--red);    box-shadow: 0 0 5px var(--red); }
+  .sdot.purple { background: var(--purple); box-shadow: 0 0 5px var(--purple); }
+  .sdot.blue   { background: var(--blue);   box-shadow: 0 0 5px var(--blue); }
+  @keyframes bd { 0%,100%{opacity:1} 50%{opacity:0.25} }
+
+  /* PROGRESS */
+  .prog-rail { position: fixed; bottom: 0; left: 0; right: 0; height: 2px; background: var(--border); z-index: 200; }
+  .prog-fill { height: 100%; width: 0%; background: var(--green); box-shadow: 0 0 8px var(--green-glow); transition: width 0.5s ease, background 0.4s ease; }
+
+  /* VIEWS */
+  #step1-view   { display: block; }
+  #secret-vault { display: none; }
+  #view-success { display: none; }
+  #denied-view  { display: none; }
+
+  .view-shell { min-height: 100vh; padding-top: 42px; display: flex; align-items: center; justify-content: center; flex-direction: column; position: relative; z-index: 1; }
+  .center-wrap { width: 100%; max-width: 660px; padding: 3rem 1.5rem; }
+
+  /* PANEL */
+  .panel { background: var(--bg2); border: 1px solid var(--border); border-radius: 2px; padding: 2.25rem 2.5rem; position: relative; }
+  .panel::after { content: ''; position: absolute; top: -1px; left: 20px; right: 20px; height: 1px; border-radius: 0 0 1px 1px; }
+  .panel.p-green::after  { background: var(--green);  box-shadow: 0 0 16px var(--green-glow); }
+  .panel.p-purple::after { background: var(--purple); box-shadow: 0 0 16px var(--purple-glow); }
+  .panel.p-blue::after   { background: var(--blue);   box-shadow: 0 0 16px var(--blue-glow); }
+  .panel.p-red::after    { background: var(--red);    box-shadow: 0 0 10px rgba(255,60,95,0.4); }
+  .cn { position: absolute; width: 9px; height: 9px; }
+  .cn.tl { top:-1px;    left:-1px;  border-top:2px solid; border-left:2px solid; }
+  .cn.tr { top:-1px;    right:-1px; border-top:2px solid; border-right:2px solid; }
+  .cn.bl { bottom:-1px; left:-1px;  border-bottom:2px solid; border-left:2px solid; }
+  .cn.br { bottom:-1px; right:-1px; border-bottom:2px solid; border-right:2px solid; }
+  .panel.p-green  .cn { border-color: var(--green); }
+  .panel.p-purple .cn { border-color: var(--purple); }
+  .panel.p-blue   .cn { border-color: var(--blue); }
+  .panel.p-red    .cn { border-color: var(--red); }
+
+  /* EYEBROW */
+  .eyebrow { font-size: 9px; letter-spacing: 0.22em; text-transform: uppercase; margin-bottom: 1.2rem; display: flex; align-items: center; gap: 0.7rem; }
+  .eyebrow::after { content:''; flex:1; height:1px; background: var(--border); }
+  .panel.p-green  .eyebrow { color: var(--green); }
+  .panel.p-purple .eyebrow { color: var(--purple); }
+  .panel.p-blue   .eyebrow { color: var(--blue); }
+  .panel.p-red    .eyebrow { color: var(--red); }
+
+  /* TYPE */
+  .h1 { font-size: clamp(1.3rem,3.5vw,1.85rem); font-weight:500; color:#e8e8e8; line-height:1.3; margin-bottom:0.4rem; letter-spacing:-0.01em; }
+  .h2 { font-size: clamp(1.1rem,3vw,1.45rem); font-weight:500; color:#e8e8e8; margin-bottom:0.4rem; letter-spacing:-0.01em; }
+  .sub { font-size:11px; color:var(--text-dim); line-height:1.75; margin-bottom:1.75rem; letter-spacing:0.03em; }
+
+  /* TERMINAL */
+  .tblock { background:#060606; border:1px solid var(--border); border-radius:2px; padding:0.85rem 1.1rem; margin-bottom:1.5rem; font-size:11.5px; line-height:1.85; }
+  .tl { color:var(--text-dim); }
+  .tl .pr { margin-right:0.45em; }
+  .tl.out  { color:var(--text);    padding-left:1.1em; }
+  .tl.warn { color:#ffb347;        padding-left:1.1em; }
+  .tl.err  { color:var(--red);     padding-left:1.1em; }
+  .tl.g    { color:var(--green);   padding-left:1.1em; }
+  .tl.pu   { color:var(--purple);  padding-left:1.1em; }
+  .tl.bl   { color:var(--blue);    padding-left:1.1em; }
+  .pr-g  { color:var(--green); }
+  .pr-pu { color:var(--purple); }
+  .pr-r  { color:var(--red); }
+  .pr-bl { color:var(--blue); }
+  .blink { animation:bc 1s step-end infinite; }
+  @keyframes bc { 50%{opacity:0} }
+
+  /* METRICS */
+  .mgrid { display:grid; grid-template-columns:repeat(3,1fr); gap:1px; border:1px solid var(--border); border-radius:2px; overflow:hidden; margin-bottom:1.75rem; }
+  .mc { background:var(--bg3); padding:0.65rem 0.9rem; font-size:9px; letter-spacing:0.1em; color:var(--text-muted); border-right:1px solid var(--border); border-bottom:1px solid var(--border); }
+  .mc span { display:block; font-size:11px; color:var(--text-dim); margin-top:3px; }
+
+  /* DENIED STATS */
+  .dgrid { display:grid; grid-template-columns:1fr 1fr; gap:0.85rem; margin-bottom:1.5rem; }
+  .dstat { background:var(--bg3); border:1px solid var(--border); padding:0.7rem; border-radius:2px; }
+  .dstat .dl { font-size:9px; letter-spacing:0.16em; color:var(--text-dim); text-transform:uppercase; margin-bottom:3px; }
+  .dstat .dv { font-size:12px; color:var(--red); }
+
+  /* BUTTONS */
+  .btn { display:inline-flex; align-items:center; gap:0.55em; padding:0.62em 1.45em; font-family:inherit; font-size:10px; letter-spacing:0.15em; text-transform:uppercase; border:1px solid; border-radius:2px; background:transparent; cursor:pointer; transition:all 0.18s ease; position:relative; overflow:hidden; }
+  .btn::before { content:''; position:absolute; inset:0; opacity:0; transition:opacity 0.18s; }
+  .btn:hover::before { opacity:1; }
+  .btn:active { transform:scale(0.975); }
+  .btn-g  { color:var(--green);  border-color:rgba(0,255,136,0.28); }
+  .btn-g::before  { background:var(--green-dim); }
+  .btn-g:hover    { border-color:var(--green);  box-shadow:0 0 18px var(--green-glow);  color:#fff; }
+  .btn-bl { color:var(--blue);   border-color:rgba(0,200,255,0.28); }
+  .btn-bl::before { background:var(--blue-dim); }
+  .btn-bl:hover   { border-color:var(--blue);   box-shadow:0 0 18px var(--blue-glow);   color:#fff; }
+  .btn.wf { width:100%; justify-content:center; }
+
+  /* LOCK */
+  .lock-center { text-align:center; margin-bottom:1.5rem; }
+  .lock-icon { font-size:2.75rem; display:block; margin-bottom:0.6rem; filter:drop-shadow(0 0 10px var(--purple-glow)); }
+  .cipher { font-size:1.15rem; font-weight:500; color:var(--purple); letter-spacing:0.07em; text-shadow:0 0 14px var(--purple-glow); word-break:break-all; }
+
+  /* INPUT */
+  .inp-wrap { position:relative; margin-bottom:0.75rem; }
+  .inp-wrap::before { content:'//'; position:absolute; left:0.85rem; top:50%; transform:translateY(-50%); color:var(--text-muted); font-size:11px; pointer-events:none; }
+  .ctf-input { width:100%; background:#060606; border:1px solid var(--border); border-radius:2px; padding:0.72rem 1rem 0.72rem 2.1rem; font-family:inherit; font-size:13px; color:var(--text); letter-spacing:0.05em; outline:none; transition:border-color 0.2s, box-shadow 0.2s; }
+  .ctf-input:focus { border-color:rgba(180,79,255,0.45); box-shadow:0 0 0 1px rgba(180,79,255,0.1); }
+  .ctf-input.ok  { border-color:var(--green); box-shadow:0 0 8px var(--green-glow); color:var(--green); }
+  .ctf-input.bad { border-color:var(--red);   box-shadow:0 0 6px rgba(255,60,95,0.28); animation:shk 0.32s ease; }
+  @keyframes shk { 0%,100%{transform:none} 20%{transform:translateX(-4px)} 40%{transform:translateX(4px)} 60%{transform:translateX(-3px)} 80%{transform:translateX(2px)} }
+  .fb { font-size:10px; letter-spacing:0.07em; min-height:16px; margin-bottom:1rem; }
+
+  /* DOWNLOAD REVEAL */
+  .dl-reveal { transition:opacity 0.35s ease, transform 0.35s ease; }
+  .dl-reveal.hide { opacity:0; pointer-events:none; transform:translateY(8px); }
+  .dl-reveal.show { opacity:1; pointer-events:all; transform:translateY(0); }
+
+  /* GLITCH */
+  .glitch { position:relative; display:inline-block; }
+  .glitch::before,.glitch::after { content:attr(data-text); position:absolute; left:0; top:0; width:100%; height:100%; }
+  .glitch::before { color:var(--blue);  clip-path:polygon(0 0,100% 0,100% 38%,0 38%);  animation:ga 5s infinite linear; opacity:0.6; }
+  .glitch::after  { color:var(--red);   clip-path:polygon(0 62%,100% 62%,100% 100%,0 100%); animation:gb 5s infinite linear; opacity:0.6; }
+  @keyframes ga { 0%,90%,92%,100%{transform:none} 91%{transform:translateX(-3px)} }
+  @keyframes gb { 0%,87%,89%,100%{transform:none} 88%{transform:translateX(3px)} }
+
+  /* user-select: none on denied panel body */
+  #denied-body { user-select: none; }
+
+  /* FLASH */
+  #flash { position:fixed; inset:0; pointer-events:none; z-index:9997; opacity:0; transition:opacity 0.07s; }
+  #flash.on { opacity:0.055; }
+
+  @media(max-width:540px){
+    .panel { padding:1.5rem; }
+    .mgrid { grid-template-columns:repeat(2,1fr); }
+    .dgrid { grid-template-columns:1fr; }
+    .tb-right { display:none; }
+    .center-wrap { padding:2rem 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="matrix-bg"></canvas>
+<div id="flash"></div>
+
+<nav class="topbar">
+  <div class="tb-logo">VOID <span style="color:var(--text-muted)">://</span> CTF</div>
+  <div class="tb-right">
+    <span><span class="sdot" id="sdot"></span><span id="stext">NETWORK NOMINAL</span></span>
+    <span id="clk" style="color:var(--text-muted)"></span>
+  </div>
+</nav>
+
+<div class="prog-rail"><div class="prog-fill" id="prog"></div></div>
+
+
+<!-- ═══════════════════════════════════════════
+     STEP 1  —  id="step1-view"  (routing key)
+═══════════════════════════════════════════ -->
+<div id="step1-view" class="view-shell">
+  <div class="center-wrap">
+    <div class="panel p-green">
+      <div class="cn tl"></div><div class="cn tr"></div>
+      <div class="cn bl"></div><div class="cn br"></div>
+      <div class="eyebrow">Session Gateway &nbsp;·&nbsp; Node-0x4F2A</div>
+      <h1 class="h1"><span class="glitch" data-text="Welcome, Operator.">Welcome, Operator.</span></h1>
+      <p class="sub">A secure environment has been provisioned for your session.<br>Authentication token pending. Initialize to begin threat assessment.</p>
+      <div class="tblock">
+        <div class="tl"><span class="pr pr-g">$</span>ping void-ctf.internal</div>
+        <div class="tl out">PING void-ctf.internal: 56 bytes of data</div>
+        <div class="tl g">64 bytes: icmp_seq=0 ttl=64 time=0.31 ms</div>
+        <div class="tl"><span class="pr pr-g">$</span>whoami</div>
+        <div class="tl bl">guest@void — CLEARANCE_LEVEL=0</div>
+        <div class="tl"><span class="pr pr-g">$</span>ls ./vault/<span class="blink">_</span></div>
+      </div>
+      <div class="mgrid">
+        <div class="mc">PROC_ID <span>0xAF24</span></div>
+        <div class="mc">ENTROPY <span>87.3%</span></div>
+        <div class="mc">LATENCY <span>0.31ms</span></div>
+        <div class="mc">KEYS    <span>NONE</span></div>
+        <div class="mc">SESSION <span>NULL</span></div>
+        <div class="mc">STAGE   <span>01 / 03</span></div>
+      </div>
+      <button class="btn btn-g" id="btn-init">
+        <svg width="11" height="11" viewBox="0 0 11 11" fill="none"><circle cx="5.5" cy="5.5" r="4.5" stroke="currentColor" stroke-width="1"/><path d="M5.5 3v2.5l1.75 1" stroke="currentColor" stroke-width="1" stroke-linecap="round"/></svg>
+        Initialize Session
+      </button>
+    </div>
+  </div>
+
+  <!--
+    [DIAGNOSTIC RESIDUE — sys.log]
+    path_fragment recovered from memory dump at offset 0x0041FA:
+    encoded_token = "tluav-terces/"
+    decode method = reverse the string  →  encoded_token.split('').reverse().join('')
+    prepend "/"   →  you have your next route
+  -->
+</div>
+
+
+<!-- ═══════════════════════════════════════════
+     STEP 1b — Access Denied sub-state
+═══════════════════════════════════════════ -->
+<div id="denied-view" class="view-shell">
+  <div class="center-wrap">
+    <div class="panel p-red" id="denied-body">
+      <div class="cn tl"></div><div class="cn tr"></div>
+      <div class="cn bl"></div><div class="cn br"></div>
+      <div class="eyebrow" style="color:var(--red)">Diagnostic Report &nbsp;·&nbsp; Subsystem Scan</div>
+      <h2 class="h2">System Diagnostic</h2>
+      <p style="font-size:11px;color:var(--red);letter-spacing:0.07em;margin-bottom:1.4rem;">ROOM IS EMPTY. ACCESS DENIED.</p>
+      <div class="tblock">
+        <div class="tl"><span class="pr pr-r">!</span>auth_check --session=guest</div>
+        <div class="tl err">ERROR: No valid token found in session store</div>
+        <div class="tl err">ERROR: Vault inaccessible at current privilege level</div>
+        <div class="tl"><span class="pr pr-r">!</span>ls ./</div>
+        <div class="tl warn">WARNING: Directory appears empty to current user.</div>
+        <div class="tl warn">WARNING: Hidden artifacts may exist in source layer.</div>
+        <div class="tl"><span class="pr pr-r">!</span>cat README<span class="blink">_</span></div>
+      </div>
+      <div class="dgrid">
+        <div class="dstat"><div class="dl">Auth Status</div><div class="dv">DENIED</div></div>
+        <div class="dstat"><div class="dl">Threat Level</div><div class="dv">HIGH</div></div>
+        <div class="dstat"><div class="dl">Paths Visible</div><div class="dv">0 / ??</div></div>
+        <div class="dstat"><div class="dl">Hint</div><div class="dv" style="color:var(--text-dim);font-size:10px;">look closer</div></div>
+      </div>
+      <p style="font-size:10px;color:var(--text-dim);letter-spacing:0.06em;">Something is hidden in this page. Inspect the source carefully.</p>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════
+     STEP 2  —  id="secret-vault"  (routing key)
+     Visible ONLY when URL ends in /secret-vault
+═══════════════════════════════════════════ -->
+<div id="secret-vault" class="view-shell">
+  <div class="center-wrap">
+    <div class="panel p-purple">
+      <div class="cn tl"></div><div class="cn tr"></div>
+      <div class="cn bl"></div><div class="cn br"></div>
+      <div class="eyebrow">Security Lock &nbsp;·&nbsp; Clearance Required</div>
+      <div class="lock-center">
+        <span class="lock-icon">🔐</span>
+        <h2 class="h2">Digital Lock Active</h2>
+        <p style="font-size:11px;color:var(--text-dim);letter-spacing:0.05em;margin-bottom:0.9rem;">Bypass key recovered from core dump analysis</p>
+        <div class="cipher">7h3_k3y_15_h3r3</div>
+      </div>
+      <div class="tblock">
+        <div class="tl"><span class="pr pr-pu">$</span>strings core.dump | grep KEY</div>
+        <div class="tl pu">[ MATCH ] 7h3_k3y_15_h3r3</div>
+        <div class="tl"><span class="pr pr-pu">$</span>decode --cipher=leet stdin<span class="blink">_</span></div>
+      </div>
+      <p style="font-size:11px;color:var(--text-dim);margin-bottom:0.75rem;letter-spacing:0.03em;">Security Lock Active. Decode the leet cipher — enter the plaintext bypass key.</p>
+      <div class="inp-wrap">
+        <input class="ctf-input" id="key-input" type="text" placeholder="enter decoded key..." spellcheck="false" autocomplete="off"/>
+      </div>
+      <div class="fb" id="fb">&nbsp;</div>
+      <div class="dl-reveal hide" id="dl-wrap">
+        <button class="btn btn-bl wf" id="btn-dl">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 1.5v6M3 5.5l3 3 3-3M1 10h10" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Download Decryption Tool
+        </button>
+      </div>
+      <p style="font-size:9px;color:var(--text-muted);margin-top:1.4rem;text-align:center;letter-spacing:0.08em;">STAGE 02 / 03 &nbsp;·&nbsp; VAULT ACCESS PENDING</p>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════
+     STEP 3  —  Success
+═══════════════════════════════════════════ -->
+<div id="view-success" class="view-shell">
+  <div class="center-wrap">
+    <div class="panel p-blue">
+      <div class="cn tl"></div><div class="cn tr"></div>
+      <div class="cn bl"></div><div class="cn br"></div>
+      <div class="eyebrow" style="color:var(--blue)">Artifact Secured &nbsp;·&nbsp; Stage 3 Complete</div>
+      <span style="font-size:2.5rem;display:block;text-align:center;margin-bottom:0.6rem;filter:drop-shadow(0 0 12px var(--blue-glow))">📦</span>
+      <h2 class="h2" style="text-align:center;margin-bottom:0.35rem;">Decryption Tool Deployed</h2>
+      <p style="font-size:11px;color:var(--text-dim);letter-spacing:0.05em;text-align:center;margin-bottom:1.5rem;">clue.png has been written to disk.</p>
+      <div class="tblock">
+        <div class="tl"><span class="pr pr-bl">$</span>file clue.png</div>
+        <div class="tl out">clue.png: ASCII text — extension mismatch detected</div>
+        <div class="tl warn">WARNING: Binary header absent. Not a valid PNG.</div>
+        <div class="tl warn">WARNING: Rename to .txt and inspect token payload.</div>
+        <div class="tl"><span class="pr pr-bl">$</span>cat clue.png<span class="blink">_</span></div>
+      </div>
+      <div class="tblock" style="border-color:rgba(0,200,255,0.18);">
+        <div class="tl bl">&gt; # CRYPTO_LOCK: Decode this token to get the password for the next node.</div>
+        <div class="tl bl">&gt; TOKEN: Y3liZXJfYWdlbnQ=</div>
+        <div class="tl" style="color:var(--text-dim);font-size:10px;padding-left:1.1em;">&gt; Artifact secured. System bypassed successfully.</div>
+        <div class="tl" style="color:var(--text-dim);font-size:10px;padding-left:1.1em;">&gt; Good luck, operator.</div>
+      </div>
+      <p style="font-size:9px;color:var(--text-muted);text-align:center;letter-spacing:0.08em;">STAGE 03 / 03 &nbsp;·&nbsp; SYSTEM BREACHED</p>
+    </div>
+  </div>
+</div>
+
+
+<script>
+// ── MATRIX RAIN ──────────────────────────────────────
+(function(){
+  const cv=document.getElementById('matrix-bg'),cx=cv.getContext('2d');
+  const ch='01アイウエカキクサシスセタチツ0xABCDEF';let dr=[];
+  function resize(){ cv.width=window.innerWidth; cv.height=window.innerHeight; dr=Array.from({length:Math.floor(cv.width/14)},()=>Math.floor(Math.random()*cv.height/14)); }
+  function draw(){ cx.fillStyle='rgba(10,10,10,0.06)'; cx.fillRect(0,0,cv.width,cv.height); cx.fillStyle='#00ff88'; cx.font='12px JetBrains Mono,monospace'; dr.forEach((y,i)=>{ cx.fillText(ch[Math.floor(Math.random()*ch.length)],i*14,y*14); if(y*14>cv.height&&Math.random()>0.975) dr[i]=0; else dr[i]++; }); }
+  resize(); window.addEventListener('resize',resize); setInterval(draw,55);
+})();
+
+// ── CLOCK ────────────────────────────────────────────
+(function(){ const el=document.getElementById('clk'); const t=()=>{ el.textContent=new Date().toISOString().replace('T',' ').slice(0,19)+' UTC'; }; t(); setInterval(t,1000); })();
+
+// ── HELPERS ──────────────────────────────────────────
+function flashFn(c){ const f=document.getElementById('flash'); f.style.background=c||'var(--green)'; f.classList.add('on'); setTimeout(()=>f.classList.remove('on'),110); }
+function setStatus(l,t){ document.getElementById('stext').textContent=l; const d=document.getElementById('sdot'); d.className='sdot'+(t?' '+t:''); }
+function setProg(p,c){ const el=document.getElementById('prog'); el.style.width=p+'%'; if(c){ el.style.background=c; el.style.boxShadow='0 0 8px '+c+'88'; } }
+
+// ═══════════════════════════════════════════════════
+//  ROUTING — exact function as requested
+// ═══════════════════════════════════════════════════
+function handleRouting() {
+    const currentPath = window.location.pathname;
+
+    // Agar user ne URL ke aakhir mein /secret-vault likh diya hai
+    if (currentPath.endsWith('/secret-vault')) {
+        // Step 1 ko chhupa do
+        document.getElementById('step1-view').style.display = 'none';
+        document.getElementById('denied-view').style.display = 'none';
+        // Step 2 (Vault Input Box) ko screen par dikha do
+        document.getElementById('secret-vault').style.display = 'block';
+        document.getElementById('view-success').style.display = 'none';
+        // status
+        setProg(66,'var(--purple)'); setStatus('VAULT LOCATED','purple');
+    } else if (currentPath.endsWith('/success')) {
+        document.getElementById('step1-view').style.display = 'none';
+        document.getElementById('denied-view').style.display = 'none';
+        document.getElementById('secret-vault').style.display = 'none';
+        document.getElementById('view-success').style.display = 'block';
+        setProg(100,'var(--blue)'); setStatus('ARTIFACT EXFILTRATED','blue');
+    } else {
+        // Agar URL normal hai, toh sirf Step 1 dikhao aur Step 2 ko chhupa kar rakho
+        document.getElementById('step1-view').style.display = 'block';
+        document.getElementById('denied-view').style.display = 'none';
+        document.getElementById('secret-vault').style.display = 'none';
+        document.getElementById('view-success').style.display = 'none';
+        setProg(0,'var(--green)'); setStatus('NETWORK NOMINAL','');
+    }
+}
+
+// Jab page load ho ya URL bar mein change ho, toh yeh logic chal jaye
+window.addEventListener('load', handleRouting);
+window.addEventListener('popstate', handleRouting);
+
+// ── STEP 1: Initialize button ─────────────────────
+document.getElementById('btn-init').addEventListener('click',function(){
+  flashFn('var(--red)');
+  setProg(25,'var(--red)'); setStatus('ACCESS DENIED','red');
+  document.getElementById('step1-view').style.display='none';
+  document.getElementById('denied-view').style.display='block';
+  history.pushState({view:'denied'},'',window.location.pathname);
+});
+
+// ── STEP 2: Real-time cipher validation ───────────
+const ANSWER='the_key_is_here';
+const inp=document.getElementById('key-input');
+const fbEl=document.getElementById('fb');
+const dlWrap=document.getElementById('dl-wrap');
+let unlocked=false;
+
+inp.addEventListener('input',function(){
+  if(unlocked) return;
+  const val=this.value.trim().toLowerCase();
+  if(val===ANSWER){
+    unlocked=true;
+    this.classList.remove('bad'); this.classList.add('ok');
+    fbEl.textContent='✓ KEY ACCEPTED — bypassing lockout protocol...';
+    fbEl.style.color='var(--green)';
+    flashFn('var(--purple)');
+    setTimeout(()=>{ dlWrap.classList.remove('hide'); dlWrap.classList.add('show'); setStatus('BYPASS SUCCESSFUL','green'); setProg(80,'var(--green)'); },360);
+  } else if(val.length>=ANSWER.length){
+    this.classList.add('bad'); this.classList.remove('ok');
+    fbEl.textContent='✗ INVALID KEY — checksum mismatch';
+    fbEl.style.color='var(--red)';
+    setTimeout(()=>this.classList.remove('bad'),360);
+  } else {
+    this.classList.remove('bad','ok');
+    fbEl.innerHTML='&nbsp;';
+  }
+});
+
+// ── STEP 3: Download .txt masked as .png ──────────
+document.getElementById('btn-dl').addEventListener('click',function(){
+  // Plaintext payload — NOT a real PNG
+  // TOKEN is Base64 for 'cyber_agent'
+  const payload=[
+    '# CRYPTO_LOCK: Decode this token to get the password for the next node.',
+    'TOKEN: Y3liZXJfYWdlbnQ=',
+    '',
+    'Artifact secured. System bypassed successfully.',
+    '',
+    'HINT: This file is NOT a PNG — it is plain ASCII text.',
+    'Rename clue.png → clue.txt and decode the token above.',
+    'Base64 decode TOKEN to get your next password.',
+    '',
+    'SESSION: void-ctf-0x4F2A-BRAVO-7',
+    'Good luck, operator. The rabbit hole goes deeper.'
+  ].join('\n');
+
+  const blob=new Blob([payload],{type:'text/plain'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='clue.png';   // Extension spoof — .txt content, .png name
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(a.href);
+
+  flashFn('var(--blue)');
+  history.pushState({view:'success'},'','/success');
+  handleRouting();
+});
+</script>
+</body>
+</html>
